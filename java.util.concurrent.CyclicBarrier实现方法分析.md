@@ -9,7 +9,7 @@ CyclicBarrier能够实现所有的线程等待某个事件发生，当某个事�
         throws InterruptedException, BrokenBarrierException,
                TimeoutException {
         final ReentrantLock lock = this.lock;
-        // 将其他的线程lock住
+        // 这里类似于synchronized机制
         lock.lock();
         try {
             final Generation g = generation;
@@ -44,6 +44,7 @@ CyclicBarrier能够实现所有的线程等待某个事件发生，当某个事�
             for (;;) {
                 try {
                     if (!timed)
+                        // 这里调用LockSupport.park(this)
                         trip.await();
                     else if (nanos > 0L)
                         nanos = trip.awaitNanos(nanos);
