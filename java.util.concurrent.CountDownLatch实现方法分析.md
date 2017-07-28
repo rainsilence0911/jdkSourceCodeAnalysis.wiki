@@ -136,9 +136,12 @@ public class Test {
             for (;;) {
                 final Node p = node.predecessor();
                 // 这个if分支只有在countDown完成之后才有意义（精髓）。
-                // 这里之所以是判断node.predecessor是否是head，是因为唤醒的顺序是从head.next开始的，
-                // 那么next的线程被唤醒后要负责触发unpark head.next.next的线程，所以他必须判断自己的prev是不是head。
-                // 如果是，并且state已经是0，妥妥的countDown结束的条件啊。那么将自己变成head，并且准备unpark 自己的next线程
+                // 这里之所以是判断node.predecessor是否是head，
+                // 是因为唤醒的顺序是从head.next开始的，
+                // 那么next的线程被唤醒后要负责触发unpark head.next.next的线程，
+                // 所以他必须判断自己的prev是不是head。
+                // 如果是，并且state已经是0，妥妥的countDown结束的条件啊。
+                // 那么将自己变成head，并且准备unpark 自己的next线程
                 if (p == head) {
                     int r = tryAcquireShared(arg);
                     if (r >= 0) {
