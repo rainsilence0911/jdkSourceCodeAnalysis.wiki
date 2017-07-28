@@ -85,13 +85,15 @@ public class Test {
 2. 如果有多个thread同时被锁住，如何实现thread的等待队列
 3. 如果state==0，如何利用队列唤醒所有的等待线程
 
+第一个问题比较简单，第二第三个问题需要结合await方法和countDown方法的实现逻辑去回答。
+
 ## 如何保证state的可见性和原子性？
 我们从AbstractQueuedSynchronizer 中摘抄关键代码如下
 ```
     // volatile定义保证了变量的可见性
     private volatile int state;
 
-    // unsafe取出state offset，利用cas实现变量的原子性
+    // unsafe取出state offset，利用cas操作实现变量的原子性
     private static final Unsafe unsafe = Unsafe.getUnsafe();
     private static final long stateOffset;
     static {
@@ -102,5 +104,126 @@ public class Test {
     }
     protected final boolean compareAndSetState(int expect, int update) {
         return unsafe.compareAndSwapInt(this, stateOffset, expect, update);
+    }
+```
+## await线
+```
+    // CountDownLatch.java
+    public void await() throws InterruptedException {
+        sync.acquireSharedInterruptibly(1);
+    }
+
+    // AbstractQueuedSynchronizer.java
+    // acquireSharedInterruptibly的实现
+    public final void acquireSharedInterruptibly(int arg)
+            throws InterruptedException {
+        // 判断线程是否已经中断，如果是，则抛出异常。这里不是重点
+        if (Thread.interrupted())
+            throw new InterruptedException();
+        // tryAcquireShared实现逻辑太简单，这里篇幅原因不贴了。大致逻辑是取出state看一看，是否为0，如果为0，则返回1,否则返回-1
+        // 如果需要锁，则小于0，否则大于0
+        if (tryAcquireShared(arg) < 0)
+            // 重点在这里
+            doAcquireSharedInterruptibly(arg);
+    }
+
+    private void doAcquireSharedInterruptibly(int arg)
+        throws InterruptedException {
+        final Node node = addWaiter(Node.SHARED);
+        boolean failed = true;
+        try {
+            // 当前线程如果被唤醒，需要重新判断state的值，如果为0，需要唤醒node.next中的线程，所以这里需要死循环。
+            for (;;) {
+                final Node p = node.predecessor();
+                // 这个if分支只有在countDown完成之后才有意义（精髓）。
+                // 这里之所以是判断node.predecessor是否是head，是因为唤醒的顺序是从head.next开始的，
+                // 那么next的线程被唤醒后要负责触发unpark head.next.next的线程，所以他必须判断自己的prev是不是head。
+                // 如果是，并且state已经是0，妥妥的countDown结束的条件啊。那么将自己变成head，并且准备unpark 自己的next线程
+                if (p == head) {
+                    int r = tryAcquireShared(arg);
+                    if (r >= 0) {
+                        // 如果state=0，唤醒(unpark)next线程。
+                        setHeadAndPropagate(node, r);
+                        p.next = null; // help GC
+                        failed = false;
+                        return;
+                    }
+                }
+                // wait逻辑主要在这里。
+                if (shouldParkAfterFailedAcquire(p, node) &&
+                    parkAndCheckInterrupt())
+                    throw new InterruptedException();
+            }
+        } finally {
+            if (failed)
+                cancelAcquire(node);
+        }
+    }
+    // 利用LockSupport.park将当前线程lock住。
+    private final boolean parkAndCheckInterrupt() {
+        LockSupport.park(this);
+        return Thread.interrupted();
+    }
+
+    // 这个方法主要是将当前线程加入到等待队列中。head是一个空node。
+    private Node addWaiter(Node mode) {
+        // 为当前线程创建一个node
+        Node node = new Node(Thread.currentThread(), mode);
+        // 下面的代码将当前Node挂到了队列的末尾
+        Node pred = tail;
+        if (pred != null) {
+            node.prev = pred;
+            if (compareAndSetTail(pred, node)) {
+                pred.next = node;
+                return node;
+            }
+        }
+        enq(node);
+        return node;
+    }
+```
+## countDown线
+和await线比起来，countDown实现就真的很简单了。
+```
+    public final boolean releaseShared(int arg) {
+        if (tryReleaseShared(arg)) {
+            doReleaseShared();
+            return true;
+        }
+        return false;
+    }
+    private void doReleaseShared() {
+        for (;;) {
+            Node h = head;
+            if (h != null && h != tail) {
+                int ws = h.waitStatus;
+                if (ws == Node.SIGNAL) {
+                    if (!compareAndSetWaitStatus(h, Node.SIGNAL, 0))
+                        continue;            // loop to recheck cases
+                    unparkSuccessor(h);
+                }
+                else if (ws == 0 &&
+                         !compareAndSetWaitStatus(h, 0, Node.PROPAGATE))
+                    continue;                // loop on failed CAS
+            }
+            if (h == head)                   // loop if head changed
+                break;
+        }
+    }
+    private void unparkSuccessor(Node node) {
+
+        int ws = node.waitStatus;
+        if (ws < 0)
+            compareAndSetWaitStatus(node, ws, 0);
+
+        Node s = node.next;
+        if (s == null || s.waitStatus > 0) {
+            s = null;
+            for (Node t = tail; t != null && t != node; t = t.prev)
+                if (t.waitStatus <= 0)
+                    s = t;
+        }
+        if (s != null)
+            LockSupport.unpark(s.thread);
     }
 ```
