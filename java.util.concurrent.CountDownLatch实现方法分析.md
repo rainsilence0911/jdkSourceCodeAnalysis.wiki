@@ -77,7 +77,7 @@ public class Test {
     }
 
 ```
-可以看出，CountDownLatch，利用AbstractQueuedSynchronizer 提供的state功能来加锁。state就是传入的count，当试图去得到锁的时候(调用tryAcquireShared方法)，主要去看state是否为0，如果不为0，则加锁，park住当前thread.调用countDown方法，则state会减去1。
+可以看出，CountDownLatch，利用AbstractQueuedSynchronizer 提供的state功能来加锁。state就是传入的count，当试图去得到锁的时候(调用tryAcquireShared方法)，主要去看state是否为0，如果不为0，则加锁，park住当前thread.调用countDown方法，则state会减去1，当state=0，则唤醒等待队列中的线程。
 
 ### 实现的几个关键点
 看到这里其实还只是浮于表面，本文主要围绕几个关键点(问题)展开分析。
