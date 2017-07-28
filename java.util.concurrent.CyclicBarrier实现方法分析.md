@@ -75,3 +75,17 @@ CyclicBarrier能够实现所有的线程等待某个事件发生，当某个事�
         }
     }
 ```
+
+## 如何保证count的原子性和可见性？
+```
+private int count;
+
+synchronized setCount(int count) {
+    this.count = count;
+}
+
+synchronized getCount(int count) {
+    return this.count;
+}
+```
+jmm 规范中规定，同步块中的变量满足原子性和可见性。不需要使用volatile关键字
