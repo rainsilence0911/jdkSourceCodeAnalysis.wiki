@@ -120,7 +120,8 @@ public class Test {
         // 判断线程是否已经中断，如果是，则抛出异常。这里不是重点
         if (Thread.interrupted())
             throw new InterruptedException();
-        // tryAcquireShared实现逻辑太简单，这里篇幅原因不贴了。大致逻辑是取出state看一看，是否为0，如果为0，则返回1,否则返回-1
+        // tryAcquireShared实现逻辑太简单，这里篇幅原因不贴了。
+        // 大致逻辑是取出state看一看，是否为0，如果为0，则返回1,否则返回-1
         // 如果需要锁，则小于0，否则大于0
         if (tryAcquireShared(arg) < 0)
             // 重点在这里
@@ -132,7 +133,8 @@ public class Test {
         final Node node = addWaiter(Node.SHARED);
         boolean failed = true;
         try {
-            // 当前线程如果被唤醒，需要重新判断state的值，如果为0，需要唤醒node.next中的线程，所以这里需要死循环。
+            // 当前线程如果被唤醒，需要重新判断state的值，如果为0，
+            // 需要唤醒node.next中的线程，所以这里需要死循环。
             for (;;) {
                 final Node p = node.predecessor();
                 // 这个if分支只有在countDown完成之后才有意义（精髓）。
