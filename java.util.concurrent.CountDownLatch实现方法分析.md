@@ -190,18 +190,32 @@ public class Test {
 ## countDown线
 和await线比起来，countDown实现就真的很简单了。
 ```
+    // countDown方法只有一句执行语句：releaseShard
     public final boolean releaseShared(int arg) {
+        // 对state做cas操作，state = state - 1
+        // 如果state == 0，则返回true,否则false
         if (tryReleaseShared(arg)) {
             doReleaseShared();
             return true;
         }
         return false;
     }
+    protected boolean tryReleaseShared(int releases) {
+        for (;;) {
+            int c = getState();
+            if (c == 0)
+                return false;
+            int nextc = c-1;
+            if (compareAndSetState(c, nextc))
+                return nextc == 0;
+        }
+    }
     private void doReleaseShared() {
         for (;;) {
             Node h = head;
             if (h != null && h != tail) {
                 int ws = h.waitStatus;
+                // 判断节点是否处于等待状态，如果是，执行unpark
                 if (ws == Node.SIGNAL) {
                     if (!compareAndSetWaitStatus(h, Node.SIGNAL, 0))
                         continue;            // loop to recheck cases
@@ -221,13 +235,16 @@ public class Test {
         if (ws < 0)
             compareAndSetWaitStatus(node, ws, 0);
 
+        // 这里的node就是外面的head
         Node s = node.next;
+        // 如果head的next处于cancel状态，则从tail开始找到waitStatus<0的节点。
         if (s == null || s.waitStatus > 0) {
             s = null;
             for (Node t = tail; t != null && t != node; t = t.prev)
                 if (t.waitStatus <= 0)
                     s = t;
         }
+        // 解锁线程，解锁之后将会继续执行doAcquireSharedInterruptibly中for死循环的部分，直至进入setHeadAndPropagate方法
         if (s != null)
             LockSupport.unpark(s.thread);
     }
