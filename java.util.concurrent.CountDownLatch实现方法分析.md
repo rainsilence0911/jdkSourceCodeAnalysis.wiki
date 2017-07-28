@@ -244,7 +244,8 @@ public class Test {
                 if (t.waitStatus <= 0)
                     s = t;
         }
-        // 解锁线程，解锁之后将会继续执行doAcquireSharedInterruptibly中for死循环的部分，直至进入setHeadAndPropagate方法
+        // 解锁线程，解锁之后将会继续执行doAcquireSharedInterruptibly中for死循环的部分，
+        // 直至进入setHeadAndPropagate方法
         if (s != null)
             LockSupport.unpark(s.thread);
     }
