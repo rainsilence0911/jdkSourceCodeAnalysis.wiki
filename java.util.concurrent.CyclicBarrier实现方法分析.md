@@ -78,7 +78,7 @@ CyclicBarrier能够实现所有的线程等待某个事件发生，当某个事�
 ```
 
 ## 如何保证count的原子性和可见性？
-```
+```java
 private int count;
 
 synchronized setCount(int count) {
