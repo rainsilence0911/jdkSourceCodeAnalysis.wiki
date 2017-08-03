@@ -1,6 +1,6 @@
 ## 引言
 先来段测试用例。当await方法被执行且countDown方法没有执行到count次，所有调用await的worker instance线程会被阻塞。当countDown方法被执行count次之后，await方法被唤醒。
-```
+```java
 public class Test {
 	private static class Worker implements Runnable {
 		private CountDownLatch latch;
@@ -32,7 +32,7 @@ public class Test {
 ## Step by step
 ### 外层结构
 我们先来看看CountDownLatch的构造体和await以及countDown方法。可以看出，CountDownLatch完全依靠Sync来实现功能。
-```
+```java
     public CountDownLatch(int count) {
         if (count < 0) throw new IllegalArgumentException("count < 0");
         this.sync = new Sync(count);
@@ -46,7 +46,7 @@ public class Test {
     }
 ```
 他实例化了一个Sync对象出来，他是AbstractQueuedSynchronizer的子类。他的源码如下：
-```
+```java
     private static final class Sync extends AbstractQueuedSynchronizer {
         private static final long serialVersionUID = 4982264981922014374L;
 
@@ -88,7 +88,7 @@ public class Test {
 
 ## 如何保证state的可见性和原子性？
 我们从AbstractQueuedSynchronizer 中摘抄关键代码如下
-```
+```java
     // volatile定义保证了变量的可见性
     private volatile int state;
 
@@ -108,7 +108,7 @@ public class Test {
 通过volatile变量来保证可见性。处理器为了提高处理速度，不直接和内存进行通讯，而是先将系统内存的数据读到内部缓存（L1,L2或其他）后再进行操作，但操作完之后不知道何时会写到内存，如果对声明了Volatile变量进行写操作，JVM就会向处理器发送一条Lock前缀的指令，将这个变量所在缓存行的数据写回到系统内存。但是就算写回到内存，如果其他处理器缓存的值还是旧的，再执行计算操作就会有问题，所以在多处理器下，为了保证各个处理器的缓存是一致的，就会实现缓存一致性协议，每个处理器通过嗅探在总线上传播的数据来检查自己缓存的值是不是过期了，当处理器发现自己缓存行对应的内存地址被修改，就会将当前处理器的缓存行设置成无效状态，当处理器要对这个数据进行修改操作的时候，会强制重新从系统内存里把数据读到处理器缓存里。
 
 ## await线
-```
+```java
     // CountDownLatch.java
     public void await() throws InterruptedException {
         sync.acquireSharedInterruptibly(1);
@@ -190,7 +190,7 @@ public class Test {
 ```
 ## countDown线
 和await线比起来，countDown实现就真的很简单了。
-```
+```java
     // countDown方法只有一句执行语句：releaseShard
     public final boolean releaseShared(int arg) {
         // 对state做cas操作，state = state - 1
