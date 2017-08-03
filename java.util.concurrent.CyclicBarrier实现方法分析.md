@@ -4,7 +4,7 @@ CyclicBarrier能够实现所有的线程等待某个事件发生，当某个事�
 因为实现方法比CountDownLatch简单太多，所以直接贴源码
 
 ## 重要的源码
-```
+```java
     private int dowait(boolean timed, long nanos)
         throws InterruptedException, BrokenBarrierException,
                TimeoutException {
